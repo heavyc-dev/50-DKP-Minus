@@ -18,7 +18,7 @@ Everyone starts at zero and goes down. Every feat is a fine, there is no way to 
 - **Herald**: one line in guild or party chat when you are fined. At most one line a minute per channel; bursts collapse into a summary. Petty fines stay private. Nothing is ever sent to say, yell or public channels automatically; click the toast to announce a fine in /say.
 - **Ledger** (`/minus`): statement, offences, guild leaderboard and settings, on parchment, in red ink.
 - **Guild sync**: other users' balances appear on the leaderboard and on their tooltip.
-- **For people without the addon**: whisper a user `!dkp` for their balance, or `!shame` for their rarest feat. In party, raid or guild chat, name them: `!dkp Thrag`. Only the named user's addon answers, once a minute per channel.
+- **For people without the addon**: whisper a user `!dkp` for their balance, or `!shame` for their rarest feat. In party, raid or guild chat, name them: `!dkp Thrag`. Only the named user's addon answers, once a minute per channel. Users can type a bare `!dkp` or `!shame` there to announce their own.
 
 ## Commands
 

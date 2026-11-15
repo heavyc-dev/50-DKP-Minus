@@ -105,6 +105,10 @@ check(#T.sent == sentBefore + 1 and T.sent[#T.sent].channel == "PARTY", "!dkp <n
 T.event("CHAT_MSG_GUILD", "!shame " .. ns.playerName .. "-Realm", "Stranger-Realm")
 check(#T.sent == sentBefore + 2 and T.sent[#T.sent].channel == "GUILD", "!shame <name-realm> answered in guild chat")
 print("  > " .. T.sent[#T.sent].msg)
+T.event("CHAT_MSG_RAID", "!dkp", "Someone-Realm", "", "", "", "", 0, 0, "", 0, 0, "Player-2-0002")
+check(#T.sent == sentBefore + 2, "someone else's bare !dkp is ignored")
+T.event("CHAT_MSG_RAID", "!dkp", "Tester-Realm", "", "", "", "", 0, 0, "", 0, 0, "Player-1-0001")
+check(#T.sent == sentBefore + 3 and T.sent[#T.sent].channel == "RAID", "the player's own bare !dkp announces their balance")
 
 print("instance lockdown")
 P.instance = { "Onyxia's Lair", "raid", 0, "", 40, 0, false, 249 }

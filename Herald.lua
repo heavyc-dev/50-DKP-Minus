@@ -213,16 +213,21 @@ ns:On("CHAT_MSG_WHISPER", function(text, sender)
 end)
 
 -- Group and guild chat: the message must be exactly "!dkp <name>" or
--- "!shame <name>" and the name must be this character. Anything else is dropped
--- without being looked at further.
+-- "!shame <name>" and the name must be this character. The player's own bare
+-- "!dkp" / "!shame" also counts, so anyone can announce themselves. Anything
+-- else is dropped without being looked at further.
 local function NamedRequest(channel)
-    return function(text)
+    return function(text, _, _, _, _, _, _, _, _, _, _, guid)
         if not Answering() then return end
-        text = ns.safe(text)
+        text, guid = ns.safe(text), ns.safe(guid)
         if type(text) ~= "string" then return end
-        local cmd, who = text:lower():match("^%s*(!%a+)%s+(%S+)%s*$")
+        local cmd, who = text:lower():match("^%s*(!%a+)%s*(%S*)%s*$")
         if cmd ~= "!dkp" and cmd ~= "!shame" then return end
-        if (who:match("^[^-]+") or who) ~= (ns.playerName or ""):lower() then return end
+        if who == "" then
+            if not guid or guid ~= UnitGUID("player") then return end
+        elseif (who:match("^[^-]+") or who) ~= (ns.playerName or ""):lower() then
+            return
+        end
         if not MayReply(channel .. cmd) or ns.Sync.Locked() then return end
         SendChat(ReplyText(cmd), channel)
     end

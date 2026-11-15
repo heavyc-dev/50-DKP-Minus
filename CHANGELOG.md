@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `!dkp <name>` and `!shame <name>` now work in party, raid and guild chat. Only the named user's addon answers, in the same channel, at most once a minute.
+- Type a bare `!dkp` or `!shame` in party, raid or guild chat to announce your own.
 
 ## 1.0.0
 
