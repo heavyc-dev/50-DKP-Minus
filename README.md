@@ -18,7 +18,7 @@ Everyone starts at zero and goes down. Every feat is a fine, there is no way to 
 - **Herald**: one line in guild or party chat when you are fined. At most one line a minute per channel; bursts collapse into a summary. Petty fines stay private. Nothing is ever sent to say, yell or public channels automatically; click the toast to announce a fine in /say.
 - **Ledger** (`/minus`): statement, offences, guild leaderboard and settings, on parchment, in red ink.
 - **Guild sync**: other users' balances appear on the leaderboard and on their tooltip.
-- **For people without the addon**: whisper a user `!dkp` for their balance, or `!shame` for their rarest feat.
+- **For people without the addon**: whisper a user `!dkp` for their balance, or `!shame` for their rarest feat. In party, raid or guild chat, name them: `!dkp Thrag`. Only the named user's addon answers, once a minute per channel.
 
 ## Commands
 
@@ -33,7 +33,7 @@ Everyone starts at zero and goes down. Every feat is a fine, there is no way to 
 
 ## What it reads
 
-The addon never reads combat data. It does not use the combat log, damage or healing numbers, or anything Forever marks as a Secret Value. Feats are detected from ordinary signals: where and when you died, the death recap, your own chat messages, emotes, error messages, windows you open, vendors, mail, quests, group and guild events, and the clock.
+The addon never reads combat data. It does not use the combat log, damage or healing numbers, or anything Forever marks as a Secret Value. Feats are detected from ordinary signals: where and when you died, the death recap, your own chat messages (other people's chat is ignored unless it is exactly a `!dkp` / `!shame` request), emotes, error messages, windows you open, vendors, mail, quests, group and guild events, and the clock.
 
 Inside instances Forever blocks addon chat and hides incoming chat, so the addon sends nothing there. Announcements queue and go out after you leave.
 

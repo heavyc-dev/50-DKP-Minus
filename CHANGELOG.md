@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `!dkp <name>` and `!shame <name>` now work in party, raid and guild chat. Only the named user's addon answers, in the same channel, at most once a minute.
+
 ## 1.0.0
 
 First public release. Same ledger as 0.1.0, now open to the whole guild.

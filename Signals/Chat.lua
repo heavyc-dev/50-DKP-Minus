@@ -1,6 +1,7 @@
 -- Chat signals: the player's own messages, emotes, and system-message parsing.
--- Other people's chat is never inspected, except whispers that are exactly a
--- "!dkp" / "!shame" request (handled in Herald.lua).
+-- Other people's chat is never inspected, except messages that are exactly a
+-- "!dkp" / "!shame" request: a whisper, or a party / raid / guild line naming
+-- this character (handled in Herald.lua).
 -- Signals: CHAT_SELF, EMOTE, ROLL, DUEL_LOST, DRUNK, SHUTDOWN, GKICKED
 local _, ns = ...
 local st = ns.state

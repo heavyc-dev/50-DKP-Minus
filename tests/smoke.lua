@@ -93,6 +93,19 @@ check(#T.sent == sentBefore + 1, "!dkp answered once per sender per minute")
 print("  > " .. T.sent[#T.sent].msg)
 check(T.sent[#T.sent].channel == "WHISPER", "reply is a whisper")
 
+print("named chat commands")
+sentBefore = #T.sent
+T.event("CHAT_MSG_PARTY", "!dkp", "Stranger-Realm")
+T.event("CHAT_MSG_PARTY", "!dkp Someoneelse", "Stranger-Realm")
+T.event("CHAT_MSG_PARTY", "what is !dkp " .. ns.playerName, "Stranger-Realm")
+check(#T.sent == sentBefore, "unnamed, misnamed and mid-sentence requests are ignored")
+T.event("CHAT_MSG_PARTY", "!DKP " .. ns.playerName:upper(), "Stranger-Realm")
+T.event("CHAT_MSG_PARTY", "!dkp " .. ns.playerName, "Other-Realm")
+check(#T.sent == sentBefore + 1 and T.sent[#T.sent].channel == "PARTY", "!dkp <name> answered once in party chat")
+T.event("CHAT_MSG_GUILD", "!shame " .. ns.playerName .. "-Realm", "Stranger-Realm")
+check(#T.sent == sentBefore + 2 and T.sent[#T.sent].channel == "GUILD", "!shame <name-realm> answered in guild chat")
+print("  > " .. T.sent[#T.sent].msg)
+
 print("instance lockdown")
 P.instance = { "Onyxia's Lair", "raid", 0, "", 40, 0, false, 249 }
 T.event("PLAYER_ENTERING_WORLD", false, false)

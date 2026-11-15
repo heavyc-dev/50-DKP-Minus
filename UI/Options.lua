@@ -9,7 +9,7 @@ local CHECKS = {
     { "heraldParty", "Announce fines in party / raid chat (only when earned in a group)" },
     { "pettyPublic", "Also announce Petty (-5) fines" },
     { "quiet", "Quiet mode: announce nothing, answer no whispers" },
-    { "whisper", "Answer !dkp and !shame whispers" },
+    { "whisper", "Answer !dkp and !shame (whisper, or \"!dkp YourName\" in group / guild)" },
     { "toast", "Show the toast" },
     { "sound", "Play the toast sound" },
     { "tooltip", "Show other users' balance on their tooltip" },

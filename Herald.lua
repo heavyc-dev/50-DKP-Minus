@@ -172,32 +172,66 @@ function H:SharePrompt()
 end
 
 ---------------------------------------------------------------------------
--- Whisper commands for people without the addon: "!dkp" and "!shame".
+-- Chat commands for people without the addon: "!dkp" and "!shame".
+--   * whisper a user "!dkp" and they whisper back
+--   * in party, raid or guild chat the command must name a user ("!dkp Thrag");
+--     only that user's addon answers, in the same channel
 ---------------------------------------------------------------------------
+local REPLY_GAP = 60
 local lastReply = {}
+
+-- True if this key (a sender, or a channel plus command) may be answered now.
+local function MayReply(key)
+    local now = GetTime()
+    if lastReply[key] and now - lastReply[key] < REPLY_GAP then return false end
+    lastReply[key] = now
+    return true
+end
+
+local function ReplyText(cmd)
+    if cmd == "!dkp" then
+        ns:Fire("DKP_WHISPER")
+        return H.Summary()
+    end
+    local name, fine = ns.Engine.Rarest()
+    return name and ("%s %s's rarest: %s (%s DKP)."):format(ns.TAG, ns.playerName, name, ns.FineText(fine))
+        or ("%s %s has a clean sheet. For now."):format(ns.TAG, ns.playerName)
+end
+
+local function Answering()
+    return ns.ready and ns.settings.whisper and not ns.settings.quiet
+end
+
 ns:On("CHAT_MSG_WHISPER", function(text, sender)
-    if not ns.ready or not ns.settings.whisper or ns.settings.quiet then return end
+    if not Answering() then return end
     text, sender = ns.safe(text), ns.safe(sender)
     if type(text) ~= "string" or type(sender) ~= "string" then return end
     local cmd = text:lower():match("^%s*(!%a+)%s*$")
     if cmd ~= "!dkp" and cmd ~= "!shame" then return end
-    local now = GetTime()
-    if lastReply[sender] and now - lastReply[sender] < 60 then return end
-    lastReply[sender] = now
-    if ns.Sync.Locked() then return end
-
-    local char = ns.char
-    local reply
-    if cmd == "!dkp" then
-        reply = H.Summary()
-        ns:Fire("DKP_WHISPER")
-    else
-        local name, fine = ns.Engine.Rarest()
-        reply = name and ("%s %s's rarest: %s (%s DKP)."):format(ns.TAG, ns.playerName, name, ns.FineText(fine))
-            or ("%s %s has a clean sheet. For now."):format(ns.TAG, ns.playerName)
-    end
-    SendChat(reply, "WHISPER", sender)
+    if not MayReply(sender) or ns.Sync.Locked() then return end
+    SendChat(ReplyText(cmd), "WHISPER", sender)
 end)
+
+-- Group and guild chat: the message must be exactly "!dkp <name>" or
+-- "!shame <name>" and the name must be this character. Anything else is dropped
+-- without being looked at further.
+local function NamedRequest(channel)
+    return function(text)
+        if not Answering() then return end
+        text = ns.safe(text)
+        if type(text) ~= "string" then return end
+        local cmd, who = text:lower():match("^%s*(!%a+)%s+(%S+)%s*$")
+        if cmd ~= "!dkp" and cmd ~= "!shame" then return end
+        if (who:match("^[^-]+") or who) ~= (ns.playerName or ""):lower() then return end
+        if not MayReply(channel .. cmd) or ns.Sync.Locked() then return end
+        SendChat(ReplyText(cmd), channel)
+    end
+end
+ns:On("CHAT_MSG_GUILD", NamedRequest("GUILD"))
+ns:On("CHAT_MSG_PARTY", NamedRequest("PARTY"))
+ns:On("CHAT_MSG_PARTY_LEADER", NamedRequest("PARTY"))
+ns:On("CHAT_MSG_RAID", NamedRequest("RAID"))
+ns:On("CHAT_MSG_RAID_LEADER", NamedRequest("RAID"))
 
 ---------------------------------------------------------------------------
 -- Weekly leaderboard line: the first user to log in after the Tuesday reset
