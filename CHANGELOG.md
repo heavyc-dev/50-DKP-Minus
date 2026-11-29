@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1
 
 - Fewer settings. Removed "Also announce Petty fines" (Petty fines always stay private), "Show your balance on your own tooltip" and the separate toast sound switch (the sound now follows the toast).
 
