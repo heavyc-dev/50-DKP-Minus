@@ -138,10 +138,10 @@ end)
 -- Saved variables
 ---------------------------------------------------------------------------
 local DEFAULTS = {
-    heraldGuild = true, heraldParty = true, minTier = 50, pettyPublic = false,
-    toast = true, sound = true, quiet = false, whisper = true,
-    tooltip = true, ownTooltip = false, repeatable = false, experimental = false,
-    shareChannel = "SAY", minimapAngle = 215, minimapHide = false,
+    heraldGuild = true, heraldParty = true, minTier = 50,
+    toast = true, quiet = false, whisper = true,
+    tooltip = true, repeatable = false, experimental = false,
+    shareChannel = "SAY", minimapAngle = 215,
 }
 
 local function InitDB()
@@ -151,6 +151,8 @@ local function InitDB()
     for k, v in pairs(DEFAULTS) do
         if db.settings[k] == nil then db.settings[k] = v end
     end
+    -- Settings that no longer exist.
+    for _, k in ipairs({ "pettyPublic", "sound", "ownTooltip", "minimapHide" }) do db.settings[k] = nil end
     db.settings.packsOff = db.settings.packsOff or {}
     db.chars = db.chars or {}
     db.guild = db.guild or {}

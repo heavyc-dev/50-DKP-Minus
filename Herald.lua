@@ -105,8 +105,7 @@ function H:Announce(f, tier, name, fine, wasGrouped)
     local s = ns.settings
     if s.quiet or f.herald == "self" then return end
     local size = math.abs(fine)
-    if size < 50 and not s.pettyPublic then return end
-    if size < s.minTier and not (size < 50 and s.pettyPublic) then return end
+    if size < 50 or size < s.minTier then return end     -- Petty fines always stay private
     local function item() return { id = f.id, tier = tier, fine = fine, label = H.latest.label, at = H.latest.at } end
     if s.heraldGuild and IsInGuild() then Enqueue("GUILD", item()) end
     if s.heraldParty and wasGrouped then Enqueue("GROUP", item()) end

@@ -8,13 +8,10 @@ local S = ns.Style
 local CHECKS = {
     { "heraldGuild", "Announce fines in guild chat" },
     { "heraldParty", "Announce fines in party / raid chat (only when earned in a group)" },
-    { "pettyPublic", "Also announce Petty (-5) fines" },
     { "quiet", "Quiet mode: announce nothing, answer no whispers" },
     { "whisper", "Answer !dkp and !shame (whisper, or \"!dkp YourName\" in group / guild)" },
-    { "toast", "Show the toast" },
-    { "sound", "Play the toast sound" },
+    { "toast", "Show the toast (with its sound)" },
     { "tooltip", "Show other users' balance on their tooltip" },
-    { "ownTooltip", "Show your balance on your own tooltip" },
     { "repeatable", "Repeatable fines: some feats fine you again (max once an hour)" },
     { "experimental", "Unverified feats: enable C-rated feats that may not work on Forever" },
 }
@@ -169,7 +166,7 @@ local function Place(button)
 end
 
 ns.logins[#ns.logins + 1] = function()
-    if not Minimap or ns.settings.minimapHide then return end
+    if not Minimap then return end
     local b = CreateFrame("Button", "FiftyDKPMinusMinimapButton", Minimap)
     b:SetSize(31, 31)
     b:SetFrameStrata("MEDIUM")

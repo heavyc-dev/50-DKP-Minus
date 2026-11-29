@@ -144,7 +144,7 @@ function S:Leaderboard(weekly)
 end
 
 ---------------------------------------------------------------------------
--- Tooltip line for other users (from the cache), optionally for yourself.
+-- Tooltip line for other users (from the cache).
 ---------------------------------------------------------------------------
 local function OnTooltipUnit(tooltip)
     if not ns.ready or not ns.settings.tooltip or tooltip ~= GameTooltip then return end
@@ -153,15 +153,9 @@ local function OnTooltipUnit(tooltip)
     if not unit or not ns.try(UnitIsPlayer, unit) then return end
     local name = ns.try(UnitName, unit)
     if type(name) ~= "string" then return end
-    local balance
-    if name == ns.playerName then
-        if not ns.settings.ownTooltip then return end
-        balance = ns.char.balance
-    else
-        local g = ns.db.guild[name]
-        if not g or not g.total then return end
-        balance = g.total
-    end
+    local g = name ~= ns.playerName and ns.db.guild[name]
+    if not g or not g.total then return end
+    local balance = g.total
     tooltip:AddLine(("50 DKP Minus: %s (%s)"):format(ns.BalanceText(balance), ns.Rank(balance)), 0.8, 0.13, 0.13)
 end
 

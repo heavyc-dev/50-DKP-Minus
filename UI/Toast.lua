@@ -105,7 +105,7 @@ function T.Next()
     frame.show:Stop()
     frame.show:Play()
     if big then frame.shake:Play() end
-    if ns.settings.sound and PlaySound and SOUNDKIT then
+    if PlaySound and SOUNDKIT then
         pcall(PlaySound, SOUNDKIT.RAID_WARNING or 8959, "Master")
     end
 end

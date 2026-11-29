@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fewer settings. Removed "Also announce Petty fines" (Petty fines always stay private), "Show your balance on your own tooltip" and the separate toast sound switch (the sound now follows the toast).
+
 ## 1.1.0
 
 - `!dkp <name>` and `!shame <name>` now work in party, raid and guild chat. Only the named user's addon answers, in the same channel, at most once a minute.
