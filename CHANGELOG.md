@@ -4,6 +4,8 @@
 
 - `!dkp <name>` and `!shame <name>` now work in party, raid and guild chat. Only the named user's addon answers, in the same channel, at most once a minute.
 - Type a bare `!dkp` or `!shame` in party, raid or guild chat to announce your own.
+- New look, built from the game's own art: the ledger sits in the spellbook frame with side tabs and page arrows, the toast is a tooltip-style card in the fine's tier colour, and settings moved to a classic dialog box (`/minus options`, or the gear tab).
+- Hover an offence to read its full text.
 
 ## 1.0.0
 

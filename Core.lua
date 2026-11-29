@@ -235,6 +235,8 @@ SlashCmdList.FIFTYDKPMINUS = function(msg)
         ns.Print(ns.settings.quiet and "Quiet mode on. Your shame stays private." or "Quiet mode off. The guild will hear about this.")
     elseif cmd == "hint" then
         ns.Engine.Hint()
+    elseif cmd == "options" or cmd == "settings" then
+        ns.Options.Toggle()
     elseif cmd == "changelog" then
         for i = 1, #ns.CHANGELOG do ns.Print(ns.CHANGELOG[i]) end
         ns:Fire("CHANGELOG")
@@ -243,7 +245,7 @@ SlashCmdList.FIFTYDKPMINUS = function(msg)
         local f = ns.featById[rest]
         if f then ns:Award(f, 1, {}) else ns.Print("No such feat: " .. rest) end
     else
-        ns.Print("/minus - ledger | share | last | quiet | hint | changelog")
+        ns.Print("/minus - ledger | share | last | quiet | hint | options | changelog")
     end
 end
 

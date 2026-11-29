@@ -1,8 +1,9 @@
--- Settings tab of the ledger, plus the minimap button.
+-- Options window (the classic dialog box with the game's own check boxes and
+-- panel buttons), plus the minimap button.
 local _, ns = ...
 local O = {}
 ns.Options = O
-local Th = ns.Theme
+local S = ns.Style
 
 local CHECKS = {
     { "heraldGuild", "Announce fines in guild chat" },
@@ -19,41 +20,40 @@ local CHECKS = {
 }
 local TIER_STEPS = { 50, 100, 250, 500 }
 local SHARE_STEPS = { "SAY", "GENERAL", "GUILD", "PARTY" }
+local ROW = 22
 
+local frame
 local changed = false
 local function Changed() changed = true end
 
-local function Check(parent, label, x, y, get, set)
-    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    cb:SetSize(22, 22)
+local function Check(label, x, y, get, set)
+    local cb = S.Check(frame, label)
     cb:SetPoint("TOPLEFT", x, y)
-    local text = cb.Text or cb.text
-    if not text then
-        text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        text:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-    end
-    text:SetFontObject("GameFontHighlightSmall")
-    text:SetShadowOffset(0, 0)
-    text:SetTextColor(Th.INK[1], Th.INK[2], Th.INK[3])
-    text:SetText(label)
     cb:SetScript("OnShow", function(self) self:SetChecked(get()) end)
     cb:SetScript("OnClick", function(self)
         set(self:GetChecked() and true or false)
+        S.Sound("click")
         Changed()
     end)
     cb:SetChecked(get())
     return cb
 end
 
-local function Cycle(parent, x, y, width, steps, key, label)
-    local b = Th.Button(parent, "", width)
-    b:SetPoint("TOPLEFT", x, y)
-    local function Update() b:SetText(label(ns.settings[key])) end
+-- A label with a value button to its right; click steps forward, right-click back.
+local function Cycle(x, y, width, steps, key, label, format)
+    local text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    text:SetPoint("TOPLEFT", x, y - 5)
+    text:SetText(label)
+    local b = S.Button(frame, "", width, 20)
+    b:SetPoint("LEFT", text, "RIGHT", 6, 0)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local function Update() b:SetText(format(ns.settings[key])) end
     b:SetScript("OnShow", Update)
-    b:SetScript("OnClick", function()
+    b:SetScript("OnClick", function(_, mouse)
         local at = 1
         for i, v in ipairs(steps) do if v == ns.settings[key] then at = i end end
-        ns.settings[key] = steps[at % #steps + 1]
+        ns.settings[key] = steps[(at - 1 + (mouse == "RightButton" and -1 or 1)) % #steps + 1]
+        S.Sound("click")
         Update()
         Changed()
     end)
@@ -82,49 +82,80 @@ StaticPopupDialogs.FIFTYDKPMINUS_RESET = {
     timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
 }
 
-function O.Build(panel)
-    local y = -8
+local function Header(text, x, y)
+    local header = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    header:SetPoint("TOPLEFT", x, y)
+    header:SetText(text)
+end
+
+local function Build()
+    local packRows = math.ceil(#ns.packOrder / 4)
+    frame = S.Frame("Frame", "FiftyDKPMinusOptions", UIParent)
+    frame:Hide() -- new frames start shown
+    frame:SetSize(600, 36 + 18 + #CHECKS * ROW + 40 + 18 + packRows * ROW + 64)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetClampedToScreen(true)
+    S.Dialog(frame, "50 DKP Minus")
+    tinsert(UISpecialFrames, "FiftyDKPMinusOptions") -- Escape closes it
+
+    local close = S.Close(frame, function() frame:Hide() end)
+    close:SetPoint("TOPRIGHT", -4, -4)
+
+    local y = -36
+    Header("Announcements and display", 24, y)
+    y = y - 18
     for _, c in ipairs(CHECKS) do
         local key = c[1]
-        Check(panel, c[2], 10, y, function() return ns.settings[key] end, function(v) ns.settings[key] = v end)
-        y = y - 20
+        Check(c[2], 22, y, function() return ns.settings[key] end, function(v) ns.settings[key] = v end)
+        y = y - ROW
     end
 
-    Cycle(panel, 12, y - 6, 240, TIER_STEPS, "minTier", function(v) return "Announce from: " .. ns.TierOf(v).name .. " (-" .. v .. ")" end)
-    Cycle(panel, 262, y - 6, 240, SHARE_STEPS, "shareChannel", function(v) return "Toast click / last: " .. (v == "GENERAL" and "/1 general" or "/" .. v:lower()) end)
-    y = y - 36
+    y = y - 6
+    Cycle(26, y, 120, TIER_STEPS, "minTier", "Announce from", function(v) return ns.TierOf(v).name .. " (-" .. v .. ")" end)
+    Cycle(310, y, 90, SHARE_STEPS, "shareChannel", "Toast click and /minus last go to",
+        function(v) return v == "GENERAL" and "/1 general" or "/" .. v:lower() end)
+    y = y - 34
 
-    local head = Th.Text(panel, "head", 15, Th.RED)
-    head:SetPoint("TOPLEFT", 14, y)
-    head:SetText("Feat Packs")
+    Header("Feat packs", 24, y)
     y = y - 18
     for i, pack in ipairs(ns.packOrder) do
         local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
-        Check(panel, pack, 10 + col * 138, y - row * 20,
+        Check(pack, 22 + col * 138, y - row * ROW,
             function() return not ns.settings.packsOff[pack] end,
             function(v) ns.Engine.SetPack(pack, v) end)
     end
-    y = y - math.ceil(#ns.packOrder / 4) * 21 - 10
 
-    local function Button(label, x, width, fn)
-        local b = Th.Button(panel, label, width, fn)
-        b:SetPoint("BOTTOMLEFT", x, 8)
-    end
-    Button("Report a bug", 10, 116, function()
+    local bug = S.Button(frame, "Report a Bug", 110, 22, function()
         UrlPopup("Bugs are fined at the standard rate.", ns.REPO .. "/issues/new?template=bug_report.yml")
         ns:Fire("BUG_REPORT")
     end)
-    Button("Suggest a feat", 132, 122, function()
+    bug:SetPoint("BOTTOMLEFT", 22, 20)
+    local suggest = S.Button(frame, "Suggest a Feat", 120, 22, function()
         UrlPopup("Submitters are credited in flavor text.", ns.REPO .. "/issues/new?template=suggest_a_feat.yml")
     end)
-    Button("Changelog", 260, 100, function()
+    suggest:SetPoint("LEFT", bug, "RIGHT", 6, 0)
+    local log = S.Button(frame, "Changelog", 96, 22, function()
         for i = 1, #ns.CHANGELOG do ns.Print(ns.CHANGELOG[i]) end
         ns:Fire("CHANGELOG")
     end)
-    Button("Reset character", 424, 132, function() StaticPopup_Show("FIFTYDKPMINUS_RESET") end)
+    log:SetPoint("LEFT", suggest, "RIGHT", 6, 0)
+    local reset = S.Button(frame, "Reset Character", 130, 22, function() StaticPopup_Show("FIFTYDKPMINUS_RESET") end)
+    reset:SetPoint("BOTTOMRIGHT", -22, 20)
 
-    panel:SetScript("OnShow", function() changed = false end)
-    panel:SetScript("OnHide", function() ns:Fire("SETTINGS_CLOSE", { changed = changed }) end)
+    frame:SetScript("OnShow", function() changed = false end)
+    frame:SetScript("OnHide", function() ns:Fire("SETTINGS_CLOSE", { changed = changed }) end)
+end
+
+function O.Toggle()
+    if not ns.ready then return end
+    if not frame then Build() end
+    if frame:IsShown() then frame:Hide() else frame:Show() end
 end
 
 ---------------------------------------------------------------------------
@@ -148,17 +179,14 @@ ns.logins[#ns.logins + 1] = function()
     icon:SetSize(22, 22)
     icon:SetPoint("CENTER")
     icon:SetTexture(ns.ICON)
-    if b.CreateMaskTexture then
-        local mask = b:CreateMaskTexture()
-        mask:SetAllPoints(icon)
-        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        icon:AddMaskTexture(mask)
-    end
+    S.Round(b, icon)
+    -- The ring's opening is not centred in its texture: it lies 1.5 px right of
+    -- and 0.5 px above the middle. Shifting it back centres it on the icon.
     local border = b:CreateTexture(nil, "OVERLAY")
     border:SetSize(53, 53)
-    border:SetPoint("TOPLEFT")
-    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-    b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    border:SetPoint("TOPLEFT", -1.5, -0.5)
+    border:SetTexture(S.TEX.ring)
+    b:SetHighlightTexture(S.TEX.ringHighlight)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:RegisterForDrag("LeftButton")
     b:SetScript("OnClick", function(_, mouse)

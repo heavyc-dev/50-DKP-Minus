@@ -1,44 +1,50 @@
--- Toast: a slip of parchment slides in top-centre with the wax seal, the feat
--- name, the fine and one line of flavor. Stock raid-warning sound; no bundled audio.
+-- Toast: a tooltip-style card slides in top-centre with the addon's icon, the
+-- feat name in its tier colour, the fine and one line of flavor. Stock
+-- raid-warning sound; no bundled audio.
 local _, ns = ...
 local T = {}
 ns.Toast = T
-local Th = ns.Theme
+local S = ns.Style
 
 local frame, queue, busy = nil, {}, false
 
+local function Text(font, r, g, b)
+    local fs = frame:CreateFontString(nil, "OVERLAY", font)
+    fs:SetJustifyH("LEFT")
+    if r then fs:SetTextColor(r, g, b) end
+    return fs
+end
+
 local function Build()
-    frame = CreateFrame("Frame", "FiftyDKPMinusToast", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    frame:SetSize(400, 92)
+    frame = S.Frame("Frame", "FiftyDKPMinusToast", UIParent)
+    frame:SetSize(360, 76)
     frame:SetPoint("TOP", UIParent, "TOP", 0, -150)
     frame:SetFrameStrata("HIGH")
     frame:Hide()
-    Th.Cover(frame)
+    S.Tooltip(frame, 0.95)
 
-    local page = CreateFrame("Frame", nil, frame)
-    page:SetPoint("TOPLEFT", 9, -9)
-    page:SetPoint("BOTTOMRIGHT", -9, 9)
-    Th.Parchment(page)
+    local icon = S.Icon(frame, 48, ns.ICON)
+    icon:SetPoint("LEFT", 14, 0)
 
-    frame.seal = Th.Seal(page, 68)
-    frame.seal:SetPoint("LEFT", 12, 0)
-
-    frame.fine = Th.Text(page, "head", 30, Th.RED)
-    frame.fine:SetPoint("TOPRIGHT", -16, -13)
+    frame.fine = Text(_G.GameFontNormalHuge and "GameFontNormalHuge" or "GameFontNormalLarge", 1, 0.25, 0.2)
+    frame.fine:SetPoint("TOPRIGHT", -12, -12)
     frame.fine:SetJustifyH("RIGHT")
 
-    frame.kicker = Th.Text(page, "body", 10, Th.FADED)
-    frame.kicker:SetPoint("TOPLEFT", 86, -12)
+    frame.kicker = Text("GameFontDisableSmall")
+    frame.kicker:SetPoint("TOPLEFT", 74, -10)
 
-    frame.title = Th.Text(page, "head", 19)
-    frame.title:SetPoint("TOPLEFT", 86, -24)
-    frame.title:SetPoint("RIGHT", frame.fine, "LEFT", -8, 0)
+    frame.title = Text("GameFontNormalLarge")
+    frame.title:SetPoint("TOPLEFT", 74, -22)
+    frame.title:SetWidth(200)
     frame.title:SetWordWrap(false)
 
-    frame.flavor = Th.Text(page, "body", 11, Th.FADED)
-    frame.flavor:SetPoint("TOPLEFT", 86, -49)
-    frame.flavor:SetPoint("RIGHT", -14, 0)
+    frame.flavor = Text("GameFontHighlightSmall")
+    frame.flavor:SetPoint("TOPLEFT", 74, -42)
+    frame.flavor:SetWidth(274)
     frame.flavor:SetWordWrap(false)
+
+    frame.prompt = Text("GameFontDisableSmall")
+    frame.prompt:SetPoint("BOTTOMRIGHT", -12, 8)
 
     -- Clicking the toast is a hardware event, which is what lets this one line
     -- go to say or General. Right-click dismisses.
@@ -52,8 +58,6 @@ local function Build()
         busy = false
         T.Next()
     end)
-    frame.prompt = Th.Text(page, "body", 9, Th.FADED)
-    frame.prompt:SetPoint("BOTTOMRIGHT", -12, 9)
 
     local show = frame:CreateAnimationGroup()
     local slide = show:CreateAnimation("Translation")
@@ -90,6 +94,10 @@ function T.Next()
     frame.item = item
     local where = ns.settings.shareChannel
     frame.prompt:SetText("Click to announce in " .. (where == "GENERAL" and "/1" or "/" .. where:lower()))
+    -- Tier colour on the name and the border, as item quality does on a tooltip.
+    local r, g, b = S.TierColor(item.fine)
+    frame.title:SetTextColor(r, g, b)
+    S.BorderColor(frame, r, g, b)
     frame.title:SetText(item.name)
     frame.fine:SetText(ns.FineText(item.fine))
     frame.flavor:SetText(big and "Removed from guild (not really)." or (item.flavor or ""))

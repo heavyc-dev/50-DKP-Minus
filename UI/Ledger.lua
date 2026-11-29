@@ -1,64 +1,155 @@
--- Ledger window: a guild officer's DKP ledger. Leather cover, parchment pages,
--- red ink. Tabs: Statement, Offences, Guild, Settings (built in Options.lua).
+-- Ledger window: a guild officer's DKP ledger, kept in the game's own
+-- spellbook frame. Side tabs: Statement, Offences, Guild, and Settings (which
+-- opens the options dialog built in Options.lua).
 local _, ns = ...
 local L = {}
 ns.Ledger = L
-local Th = ns.Theme
+local S = ns.Style
 
+local LEFT, WIDTH, TOP = 28, 312, -84   -- the page area inside the book art
 local ROW_H = 38
+local RED = S.INK_RED
 
-local function Scroll(panel, bottom)
-    local sf = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-    sf:SetPoint("TOPLEFT", 6, -4)
-    sf:SetPoint("BOTTOMRIGHT", -26, bottom or 6)
-    local child = CreateFrame("Frame", nil, sf)
-    child:SetSize(520, 10)
-    sf:SetScrollChild(child)
-    child.rows = {}
-    return child
-end
+local TABS = {
+    { name = "Statement", heading = "Statement of Account", icon = "Interface\\Icons\\INV_Misc_Book_09",
+        tip = "Your balance, standing and latest fines." },
+    { name = "Offences", heading = "Schedule of Offences", icon = "Interface\\Icons\\INV_Misc_Note_02",
+        tip = "Every fine on file, and hints for the ones still to come." },
+    { name = "Guild", heading = "Guild Standings", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
+        tip = "Guildmates with a ledger, most in debt first." },
+    { name = "Settings", icon = "Interface\\Icons\\INV_Misc_Gear_01",
+        tip = "Announcements, toast, tooltips and feat packs." },
+}
 
-local function Row(child, i)
-    local row = child.rows[i]
-    if not row then
-        row = CreateFrame("Button", nil, child)
-        row:SetSize(520, ROW_H)
-        row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
-        row.bar = row:CreateTexture(nil, "ARTWORK")
-        row.bar:SetPoint("TOPLEFT", 2, -5)
-        row.bar:SetPoint("BOTTOMLEFT", 2, 5)
-        row.bar:SetWidth(3)
-        row.left = Th.Text(row, "head", 15)
-        row.left:SetPoint("TOPLEFT", 12, -4)
-        row.right = Th.Text(row, "head", 15, Th.RED)
-        row.right:SetPoint("TOPRIGHT", -6, -4)
-        row.right:SetJustifyH("RIGHT")
-        row.sub = Th.Text(row, "body", 11, Th.FADED)
-        row.sub:SetPoint("TOPLEFT", 12, -21)
-        row.sub:SetPoint("RIGHT", -6, 0)
-        row.sub:SetWordWrap(false)
-        row.rule = Th.Rule(row, 0.16)
-        row.rule:SetPoint("BOTTOMLEFT", 8, 0)
-        row.rule:SetPoint("BOTTOMRIGHT", -4, 0)
-        local hl = row:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
-        hl:SetColorTexture(Th.INK[1], Th.INK[2], Th.INK[3], 0.07)
-        child.rows[i] = row
-    end
-    row:SetScript("OnClick", nil)
-    row.bar:Hide()
-    row.left:ClearAllPoints()
-    row.left:SetPoint("TOPLEFT", 12, -4)
-    row:Show()
+local function InkHex(c) return ("|cff%02x%02x%02x"):format(math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255)) end
+
+---------------------------------------------------------------------------
+-- Paged lists: rows on the page, turned with the spellbook's arrows.
+-- An item is { left, right, sub, faint, header, bar = {r,g,b}, tip = {...}, onClick }.
+---------------------------------------------------------------------------
+local function CreateRow(panel, i)
+    local row = CreateFrame("Button", nil, panel)
+    row:SetSize(WIDTH, ROW_H)
+    row:SetPoint("TOPLEFT", L.frame, "TOPLEFT", LEFT, TOP - (i - 1) * ROW_H)
+
+    row.bar = row:CreateTexture(nil, "ARTWORK")
+    row.bar:SetPoint("TOPLEFT", 1, -5)
+    row.bar:SetPoint("BOTTOMLEFT", 1, 5)
+    row.bar:SetWidth(3)
+
+    row.head = S.Page(row, "title", RED)
+    row.head:SetPoint("BOTTOMLEFT", 2, 6)
+
+    row.right = S.Page(row, "name", RED)
+    row.right:SetPoint("TOPRIGHT", -4, -5)
+    row.right:SetJustifyH("RIGHT")
+
+    row.left = S.Page(row, "name")
+    row.left:SetPoint("TOPLEFT", 10, -5)
+    row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
+    row.left:SetWordWrap(false)
+
+    row.sub = S.Page(row, "small", S.INK_FAINT)
+    row.sub:SetPoint("TOPLEFT", 10, -21)
+    row.sub:SetWidth(WIDTH - 14)
+    row.sub:SetWordWrap(false)
+
+    row.rule = S.Rule(row, 0.16)
+    row.rule:SetPoint("BOTTOMLEFT", 6, 0)
+    row.rule:SetPoint("BOTTOMRIGHT", -2, 0)
+
+    S.RowHighlight(row)
+    row:SetScript("OnEnter", function(self)
+        local tip = self.item and self.item.tip
+        if not tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(tip[1])
+        for n = 2, 3 do     -- either line may be missing
+            if tip[n] then GameTooltip:AddLine(tip[n], 1, 1, 1, true) end
+        end
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row:SetScript("OnClick", function(self)
+        if self.item and self.item.onClick then
+            S.Sound("click")
+            self.item.onClick()
+        end
+    end)
     return row
 end
 
-local function Finish(child, used)
-    for i = used + 1, #child.rows do child.rows[i]:Hide() end
-    child:SetHeight(math.max(10, used * ROW_H))
+local function Paint(row, item)
+    row.item = item
+    row:EnableMouse(not item.header)
+    if item.header then
+        row.head:SetText(item.left)
+        row.left:SetText("")
+    else
+        row.head:SetText("")
+        row.left:SetText(item.left or "")
+    end
+    local ink = item.faint and S.INK_FAINT or S.INK
+    row.left:SetTextColor(ink[1], ink[2], ink[3])
+    row.right:SetText(item.right or "")
+    row.sub:SetText(item.sub or "")
+    if item.bar then
+        row.bar:SetColorTexture(item.bar[1], item.bar[2], item.bar[3])
+        row.bar:Show()
+    else
+        row.bar:Hide()
+    end
 end
 
-local function InkHex(c) return ("|cff%02x%02x%02x"):format(math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255)) end
+local function ShowPage(list)
+    local pages = math.max(1, math.ceil(#list.items / list.per))
+    list.page = math.min(math.max(list.page, 1), pages)
+    local first = (list.page - 1) * list.per
+    for i, row in ipairs(list.rows) do
+        local item = list.items[first + i]
+        if item and not item.blank then
+            Paint(row, item)
+            row:Show()
+        else
+            row:Hide()
+        end
+    end
+    list.pageText:SetText(pages > 1 and ("Page %d of %d"):format(list.page, pages) or "")
+    list.prev:SetEnabled(list.page > 1)
+    list.next:SetEnabled(list.page < pages)
+end
+
+local function Turn(list, step)
+    local before = list.page
+    list.page = list.page + step
+    ShowPage(list)
+    if list.page ~= before then S.Sound("page") end
+end
+
+local function CreateArrow(panel, list, direction, x)
+    local art = S.TEX.pageArrow .. direction .. "Page-"
+    local button = CreateFrame("Button", nil, panel)
+    button:SetSize(32, 32)
+    button:SetPoint("CENTER", L.frame, "BOTTOMLEFT", x, 105)
+    button:SetNormalTexture(art .. "Up")
+    button:SetPushedTexture(art .. "Down")
+    button:SetDisabledTexture(art .. "Disabled")
+    button:SetHighlightTexture(S.TEX.mouseHighlight, "ADD")
+    button:SetScript("OnClick", function() Turn(list, direction == "Prev" and -1 or 1) end)
+    return button
+end
+
+local function CreateList(panel, per)
+    local list = { rows = {}, items = {}, per = per, page = 1 }
+    for i = 1, per do list.rows[i] = CreateRow(panel, i) end
+    list.prev = CreateArrow(panel, list, "Prev", 50)
+    list.next = CreateArrow(panel, list, "Next", 314)
+    list.pageText = S.Page(panel, "name")
+    list.pageText:SetPoint("CENTER", L.frame, "BOTTOMLEFT", 182, 105)
+    panel:EnableMouseWheel(true)
+    panel:SetScript("OnMouseWheel", function(_, delta) Turn(list, delta > 0 and -1 or 1) end)
+    return list
+end
 
 ---------------------------------------------------------------------------
 -- Tabs
@@ -67,8 +158,8 @@ local function RefreshStatement(p)
     local char = ns.char
     p.balance:SetText(ns.BalanceText(char.balance))
     p.rank:SetText(ns.Rank(char.balance))
-    p.detail:SetText(("This week  %s%s|r        Account  %s%s|r"):format(
-        InkHex(Th.RED), ns.BalanceText(char.weekly), InkHex(Th.RED), ns.BalanceText(ns.AccountTotal())))
+    p.detail:SetText(("This week  %s%s|r      Account  %s%s|r"):format(
+        InkHex(RED), ns.BalanceText(char.weekly), InkHex(RED), ns.BalanceText(ns.AccountTotal())))
     p.count:SetText(("%d of %d offences on file"):format(ns.Engine.CountEarned(), #ns.feats))
     for i = 1, 5 do
         local e = char.log[i]
@@ -86,7 +177,8 @@ local function RefreshStatement(p)
 end
 
 local function RefreshOffences(p)
-    local child, n = p.child, 0
+    local list = p.list
+    local items = {}
     for _, pack in ipairs(ns.packOrder) do
         local header = false
         for _, f in ipairs(ns.feats) do
@@ -96,51 +188,50 @@ local function RefreshOffences(p)
                 if e or not f.hidden then
                     if not header then
                         header = true
-                        n = n + 1
-                        local h = Row(child, n)
-                        h.left:ClearAllPoints()
-                        h.left:SetPoint("TOPLEFT", 4, -14)
-                        h.left:SetText(InkHex(Th.RED) .. pack .. (ns.settings.packsOff[pack] and "  (off)" or "") .. "|r")
-                        h.right:SetText("")
-                        h.sub:SetText("")
+                        -- A heading never sits alone at the foot of a page.
+                        if #items % list.per == list.per - 1 then items[#items + 1] = { blank = true } end
+                        items[#items + 1] = { header = true, left = pack .. (ns.settings.packsOff[pack] and "  (off)" or "") }
                     end
-                    n = n + 1
-                    local row = Row(child, n)
                     if e then
-                        row.bar:SetColorTexture(Th.TierInk(fine))
-                        row.bar:Show()
-                        row.left:SetText(name)
-                        row.right:SetText(ns.FineText(fine))
-                        row.sub:SetText(("%s   -   %s"):format(f.flavor or "", date("%d %b %Y", e.t)))
+                        local tier = ns.TierOf(fine)
+                        items[#items + 1] = {
+                            left = name, right = ns.FineText(fine), sub = f.flavor or "", bar = { S.TierInk(fine) },
+                            tip = { name, f.flavor, ("%s fine, %s"):format(tier.name, date("%d %b %Y", e.t)) },
+                        }
                     else
-                        row.left:SetText(InkHex(Th.FADED) .. "? ? ?|r")
-                        row.right:SetText("")
-                        row.sub:SetText(f.hint or "")
+                        items[#items + 1] = { left = "? ? ?", faint = true, sub = f.hint or "",
+                            tip = { "Not yet on file", f.hint } }
                     end
                 end
             end
         end
     end
-    Finish(child, n)
+    list.items = items
+    ShowPage(list)
 end
 
 local function RefreshGuild(p)
-    local child = p.child
+    local list = p.list
     local rows = ns.Sync:Leaderboard(p.weekly)
+    local items = {}
     for i, r in ipairs(rows) do
-        local row = Row(child, i)
-        row.left:SetText(("%d.  %s%s"):format(i, r.name, r.me and "  (you)" or ""))
-        row.right:SetText(ns.BalanceText(p.weekly and r.weekly or r.total))
-        row.sub:SetText((p.weekly and ("All time " .. ns.BalanceText(r.total)) or ("This week " .. ns.BalanceText(r.weekly)))
-            .. (r.latest ~= "" and ("     Latest: " .. r.latest) or ""))
+        local item = {
+            left = ("%d.  %s%s"):format(i, r.name, r.me and "  (you)" or ""),
+            right = ns.BalanceText(p.weekly and r.weekly or r.total),
+            sub = (p.weekly and ("All time " .. ns.BalanceText(r.total)) or ("This week " .. ns.BalanceText(r.weekly)))
+                .. (r.latest ~= "" and ("     Latest: " .. r.latest) or ""),
+        }
         if not r.me then
-            row:SetScript("OnClick", function()
+            item.tip = { r.name, r.latest ~= "" and ("Latest: " .. r.latest) or nil, "Click to request their five worst." }
+            item.onClick = function()
                 ns.Sync:Request(r.name)
                 p.status:SetText("Requested " .. r.name .. "'s file...")
-            end)
+            end
         end
+        items[i] = item
     end
-    Finish(child, #rows)
+    list.items = items
+    ShowPage(list)
     if #rows == 1 then p.status:SetText("No guildmates with a ledger seen yet. Yours is the worst by default.") end
 end
 
@@ -159,29 +250,148 @@ end
 ---------------------------------------------------------------------------
 -- Frame
 ---------------------------------------------------------------------------
-local TABS = { "Statement", "Offences", "Guild", "Settings" }
-
-local function StyleTab(button, selected)
-    local c = selected and Th.RED or Th.FADED
-    button.label:SetTextColor(c[1], c[2], c[3])
-    if selected then button.underline:Show() else button.underline:Hide() end
-end
-
 local function Select(name)
+    if name == "Settings" then
+        -- Not a page of the book: it opens the options dialog.
+        L.buttons.Settings:SetChecked(false)
+        if ns.Options then ns.Options.Toggle() end
+        return
+    end
     L.tab = name
     for tab, panel in pairs(L.panels) do
         if tab == name then panel:Show() else panel:Hide() end
     end
-    for tab, button in pairs(L.buttons) do StyleTab(button, tab == name) end
+    for _, info in ipairs(TABS) do
+        L.buttons[info.name]:SetChecked(info.name == name)
+        if info.name == name then L.heading:SetText(info.heading) end
+    end
     L:Refresh()
 end
 
+local function CreateTab(index, info)
+    local f = L.frame
+    local tab = CreateFrame("CheckButton", nil, f)
+    tab:SetSize(32, 32)
+    tab:SetPoint("TOPLEFT", f, "TOPRIGHT", -32, -65 - (index - 1) * 40)
+
+    local back = tab:CreateTexture(nil, "BACKGROUND")
+    back:SetTexture(S.TEX.bookTab)
+    back:SetSize(64, 64)
+    back:SetPoint("TOPLEFT", -3, 11)
+
+    tab:SetNormalTexture(info.icon)
+    tab:SetHighlightTexture(S.TEX.squareHighlight, "ADD")
+    tab:SetCheckedTexture(S.TEX.checkHighlight)
+    local checked = tab:GetCheckedTexture()
+    if type(checked) == "table" and checked.SetBlendMode then checked:SetBlendMode("ADD") end
+
+    tab:SetScript("OnClick", function()
+        S.Sound("page")
+        Select(info.name)
+    end)
+    tab:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(info.name)
+        GameTooltip:AddLine(info.tip, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    L.buttons[info.name] = tab
+
+    if info.heading then
+        local p = CreateFrame("Frame", nil, f)
+        p:SetAllPoints()
+        p:Hide()
+        L.panels[info.name] = p
+    end
+end
+
+local function BuildStatement(s)
+    local f = L.frame
+    local right = LEFT + WIDTH
+
+    s.balance = S.Resize(S.Page(s, "title", RED), 34)
+    s.balance:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 2, TOP)
+    local unit = S.Page(s, "title", RED)
+    unit:SetPoint("BOTTOMLEFT", s.balance, "BOTTOMRIGHT", 6, 4)
+    unit:SetText("DKP")
+
+    -- The addon's stamp, pressed into the corner of the page.
+    local seal = s:CreateTexture(nil, "OVERLAY")
+    seal:SetSize(88, 88)
+    seal:SetTexture(ns.SEAL)
+    seal:SetPoint("TOPRIGHT", f, "TOPLEFT", right, TOP + 4)
+
+    local standing = S.Page(s, "small", S.INK_FAINT)
+    standing:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 4, TOP - 42)
+    standing:SetText("STANDING")
+    s.rank = S.Page(s, "title")
+    s.rank:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 2, TOP - 54)
+    s.detail = S.Page(s, "small")
+    s.detail:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 4, TOP - 80)
+    s.count = S.Page(s, "small", S.INK_FAINT)
+    s.count:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 4, TOP - 94)
+
+    local recent = S.Page(s, "title")
+    recent:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 2, TOP - 116)
+    recent:SetText("Most Recent Fines")
+    local rule = S.Rule(s, 0.4)
+    rule:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 2, TOP - 138)
+    rule:SetPoint("TOPRIGHT", f, "TOPLEFT", right, TOP - 138)
+
+    s.lines = {}
+    for i = 1, 5 do
+        local y = TOP - 116 - i * 28
+        local line = {}
+        line.right = S.Page(s, "name", RED)
+        line.right:SetPoint("TOPRIGHT", f, "TOPLEFT", right - 2, y)
+        line.right:SetJustifyH("RIGHT")
+        line.left = S.Page(s, "name")
+        line.left:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 4, y)
+        line.left:SetPoint("RIGHT", line.right, "LEFT", -6, 0)
+        line.left:SetWordWrap(false)
+        line.where = S.Page(s, "small", S.INK_FAINT)
+        line.where:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 4, y - 14)
+        s.lines[i] = line
+    end
+
+    local share = S.Button(s, "Share", 76, 22, function() ns.Herald:SharePrompt() end)
+    share:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", LEFT, 94)
+    local hint = S.Button(s, "Hint", 76, 22, function() ns.Engine.Hint() end)
+    hint:SetPoint("LEFT", share, "RIGHT", 4, 0)
+    local note = S.Page(s, "small", S.INK_FAINT)
+    note:SetPoint("LEFT", hint, "RIGHT", 8, 0)
+    note:SetWidth(WIDTH - 2 * 76 - 12)
+    note:SetText("All fines are final. Appeals go to your raid leader.")
+end
+
+local function BuildGuild(g)
+    local f = L.frame
+    g.list = CreateList(g, 7)
+    g.status = S.Page(g, "small", S.INK_FAINT)
+    g.status:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 4, TOP - 7 * ROW_H - 4)
+    g.status:SetSize(WIDTH - 8, 34)
+    g.status:SetJustifyV("TOP")
+    g.status:SetText("Click a name to request their five worst.")
+    local toggle
+    toggle = S.Button(g, "All time", 84, 20, function()
+        g.weekly = not g.weekly
+        toggle:SetText(g.weekly and "This week" or "All time")
+        g.list.page = 1
+        RefreshGuild(g)
+    end)
+    toggle:SetPoint("TOPRIGHT", f, "TOPRIGHT", -50, -41)
+end
+
 local function Build()
-    local f = CreateFrame("Frame", "FiftyDKPMinusLedger", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    local f = CreateFrame("Frame", "FiftyDKPMinusLedger", UIParent)
     L.frame = f
-    f:SetSize(620, 500)
+    f:Hide() -- new frames start shown
+    f:SetSize(384, 512)
     f:SetPoint("CENTER")
-    f:SetFrameStrata("DIALOG")
+    f:SetFrameStrata("MEDIUM")
+    f:SetToplevel(true)
+    f:SetHitRectInsets(0, 30, 0, 70)
     f:SetMovable(true)
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
@@ -189,124 +399,41 @@ local function Build()
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:SetClampedToScreen(true)
     tinsert(UISpecialFrames, "FiftyDKPMinusLedger")
-    Th.Cover(f)
 
-    -- Cover: gilt title, small print, close button.
-    local title = Th.Text(f, "head", 22, Th.GOLD)
-    title:SetPoint("TOPLEFT", 26, -16)
+    -- The spellbook's own frame art, with the addon's icon as the portrait.
+    local portrait = f:CreateTexture(nil, "BACKGROUND")
+    portrait:SetTexture(ns.ICON)
+    portrait:SetSize(58, 58)
+    portrait:SetPoint("TOPLEFT", 10, -8)
+    S.Round(f, portrait)
+    for _, part in ipairs({
+        { "TopLeft", "TOPLEFT", 256 }, { "TopRight", "TOPRIGHT", 128 },
+        { "BotLeft", "BOTTOMLEFT", 256 }, { "BotRight", "BOTTOMRIGHT", 128 },
+    }) do
+        local texture = f:CreateTexture(nil, "ARTWORK")
+        texture:SetTexture(S.TEX.bookPanel .. part[1])
+        texture:SetSize(part[3], 256)
+        texture:SetPoint(part[2])
+    end
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("CENTER", 6, 230)
     title:SetText("50 DKP Minus")
-    L.title = Th.Text(f, "body", 11, { 0.66, 0.55, 0.36 })
-    L.title:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 12, 3)
-    L.title:SetText("Officer's Ledger")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -6, -6)
+    L.heading = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    L.heading:SetPoint("TOPLEFT", 84, -45)
 
-    local page = CreateFrame("Frame", nil, f)
-    page:SetPoint("TOPLEFT", 16, -46)
-    page:SetPoint("BOTTOMRIGHT", -16, 16)
-    Th.Parchment(page)
+    local close = S.Close(f, function() f:Hide() end)
+    close:SetPoint("CENTER", f, "TOPRIGHT", -44, -25)
 
-    -- Section tabs, written across the top of the page.
     L.panels, L.buttons = {}, {}
-    local x = 22
-    for _, name in ipairs(TABS) do
-        local b = CreateFrame("Button", nil, page)
-        b.label = Th.Text(b, "head", 17, Th.FADED)
-        b.label:SetPoint("CENTER")
-        b.label:SetText(name)
-        b:SetSize(104, 28)
-        b:SetPoint("TOPLEFT", x, -12)
-        x = x + 112
-        b.underline = b:CreateTexture(nil, "ARTWORK")
-        b.underline:SetColorTexture(Th.RED[1], Th.RED[2], Th.RED[3], 0.85)
-        b.underline:SetHeight(2)
-        b.underline:SetPoint("BOTTOMLEFT", 10, 1)
-        b.underline:SetPoint("BOTTOMRIGHT", -10, 1)
-        b:SetScript("OnClick", function() Select(name) end)
-        b:SetScript("OnEnter", function(self) self.label:SetTextColor(Th.INK[1], Th.INK[2], Th.INK[3]) end)
-        b:SetScript("OnLeave", function(self) StyleTab(self, L.tab == name) end)
-        L.buttons[name] = b
+    for index, info in ipairs(TABS) do CreateTab(index, info) end
 
-        local p = CreateFrame("Frame", nil, page)
-        p:SetPoint("TOPLEFT", 12, -46)
-        p:SetPoint("BOTTOMRIGHT", -12, 12)
-        p:Hide()
-        L.panels[name] = p
-    end
-    local tabRule = Th.Rule(page, 0.4)
-    tabRule:SetPoint("TOPLEFT", 16, -42)
-    tabRule:SetPoint("TOPRIGHT", -16, -42)
+    BuildStatement(L.panels.Statement)
+    L.panels.Offences.list = CreateList(L.panels.Offences, 8)
+    BuildGuild(L.panels.Guild)
 
-    -- Statement
-    local s = L.panels.Statement
-    local head = Th.Text(s, "head", 20)
-    head:SetPoint("TOPLEFT", 16, -14)
-    head:SetText("Statement of Account")
-    s.balance = Th.Text(s, "head", 46, Th.RED)
-    s.balance:SetPoint("TOPLEFT", 16, -42)
-    local unit = Th.Text(s, "head", 18, Th.RED)
-    unit:SetPoint("BOTTOMLEFT", s.balance, "BOTTOMRIGHT", 8, 6)
-    unit:SetText("DKP")
-    local standing = Th.Text(s, "body", 10, Th.FADED)
-    standing:SetPoint("TOPLEFT", 18, -98)
-    standing:SetText("STANDING")
-    s.rank = Th.Text(s, "head", 20)
-    s.rank:SetPoint("TOPLEFT", 16, -110)
-    s.detail = Th.Text(s, "body", 12)
-    s.detail:SetPoint("TOPLEFT", 18, -138)
-    s.count = Th.Text(s, "body", 11, Th.FADED)
-    s.count:SetPoint("TOPLEFT", 18, -156)
-    local seal = Th.Seal(s, 112)
-    seal:SetPoint("TOPRIGHT", -26, -22)
-
-    local recent = Th.Text(s, "head", 17)
-    recent:SetPoint("TOPLEFT", 16, -188)
-    recent:SetText("Most Recent Fines")
-    local rule = Th.Rule(s, 0.4)
-    rule:SetPoint("TOPLEFT", 16, -210)
-    rule:SetPoint("TOPRIGHT", -16, -210)
-    s.lines = {}
-    for i = 1, 5 do
-        local y = -188 - i * 30
-        local line = {}
-        line.left = Th.Text(s, "head", 14)
-        line.left:SetPoint("TOPLEFT", 18, y)
-        line.right = Th.Text(s, "head", 14, Th.RED)
-        line.right:SetPoint("TOPRIGHT", -18, y)
-        line.right:SetJustifyH("RIGHT")
-        line.where = Th.Text(s, "body", 10, Th.FADED)
-        line.where:SetPoint("TOPLEFT", 18, y - 15)
-        s.lines[i] = line
-    end
-    local share = Th.Button(s, "Share", 100, function() ns.Herald:SharePrompt() end)
-    share:SetPoint("BOTTOMLEFT", 14, 8)
-    local hint = Th.Button(s, "Hint", 100, function() ns.Engine.Hint() end)
-    hint:SetPoint("LEFT", share, "RIGHT", 8, 0)
-    local note = Th.Text(s, "body", 10, Th.FADED)
-    note:SetPoint("LEFT", hint, "RIGHT", 14, 0)
-    note:SetPoint("RIGHT", -14, 0)
-    note:SetText("All fines are final. Appeals may be directed to your raid leader.")
-
-    -- Offences
-    L.panels.Offences.child = Scroll(L.panels.Offences)
-
-    -- Guild
-    local g = L.panels.Guild
-    g.child = Scroll(g, 38)
-    g.status = Th.Text(g, "body", 11, Th.FADED)
-    g.status:SetPoint("BOTTOMLEFT", 130, 14)
-    g.status:SetPoint("RIGHT", -10, 0)
-    g.status:SetWordWrap(false)
-    g.status:SetText("Click a name to request their five worst.")
-    local toggle
-    toggle = Th.Button(g, "All time", 110, function()
-        g.weekly = not g.weekly
-        toggle:SetText(g.weekly and "This week" or "All time")
-        RefreshGuild(g)
-    end)
-    toggle:SetPoint("BOTTOMLEFT", 10, 8)
-
-    if ns.Options then ns.Options.Build(L.panels.Settings) end
+    f:SetScript("OnShow", function() S.Sound("open") end)
+    f:SetScript("OnHide", function() S.Sound("close") end)
     Select("Statement")
 end
 
@@ -319,7 +446,7 @@ end
 
 function L:Toggle()
     if not ns.ready then return end
-    if not L.frame then Build() L.frame:Hide() end
+    if not L.frame then Build() end
     if L.frame:IsShown() then
         L.frame:Hide()
         return
