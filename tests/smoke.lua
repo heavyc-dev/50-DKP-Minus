@@ -130,6 +130,22 @@ print("sync")
 T.event("CHAT_MSG_ADDON", "DKPM", "BAL|-1240|-300|Liability|Mind the Gap", "GUILD", "Brakk-Realm")
 check(ns.db.guild.Brakk and ns.db.guild.Brakk.total == -1240, "guildmate balance cached")
 check(ns.Sync:Leaderboard()[1].name == "Brakk", "leaderboard sorts most in debt first")
+local function balsSince(from)
+    local n = 0
+    for i = from + 1, #T.addon do if T.addon[i].msg:match("^BAL|") then n = n + 1 end end
+    return n
+end
+addon = #T.addon
+T.event("CHAT_MSG_ADDON", "DKPM", "HELLO|1.0", "GUILD", "Brakk-Realm")
+T.event("CHAT_MSG_ADDON", "DKPM", "HELLO|1.0", "GUILD", "Thrag-Realm")
+check(balsSince(addon) == 0, "HELLO is not answered at once")
+T.advance(10)
+check(balsSince(addon) == 1, "two HELLOs in a burst get one delayed BAL reply")
+addon = #T.addon
+T.event("CHAT_MSG_ADDON", "DKPM", "HELLO|1.0", "GUILD", "Brakk-Realm")
+ns.Sync:SendBalance(true)
+T.advance(10)
+check(balsSince(addon) == 1, "no HELLO reply when a BAL already went out")
 
 print("ui")
 ns.Ledger:Toggle()

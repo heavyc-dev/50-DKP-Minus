@@ -12,6 +12,7 @@ ns.Sync = S
 
 local PREFIX = "DKPM"
 local lastBal = 0
+local helloPending = false
 
 local function Locked()
     if ns.state.inInstance then return true end
@@ -96,7 +97,17 @@ local function OnMessage(prefix, msg, channel, sender)
     g.seen = time()
     if cmd == "HELLO" then
         g.version = a
-        S:SendBalance(true)
+        -- Every online user hears a HELLO: answer after a random 2-8 s so the
+        -- guild does not reply at once. Several HELLOs in that window get one
+        -- reply, and none if a BAL went out in the meantime.
+        if not helloPending then
+            helloPending = true
+            local asked = GetTime()
+            C_Timer.After(2 + math.random() * 6, function()
+                helloPending = false
+                if lastBal < asked then S:SendBalance(true) end
+            end)
+        end
     elseif cmd == "BAL" then
         g.total, g.weekly, g.latest = Clamp(a), Clamp(b), (d or ""):sub(1, 60)
         g.weekId = ns.WeekId()
