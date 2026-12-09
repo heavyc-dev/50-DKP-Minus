@@ -25,6 +25,7 @@ local function Send(msg, channel, target)
     if channel == "GUILD" and not IsInGuild() then return false end
     return pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, channel, target)
 end
+S.Send = Send
 
 local function Clamp(n) return math.max(-9999999, math.min(9999999, tonumber(n) or 0)) end
 

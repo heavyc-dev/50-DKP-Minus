@@ -252,7 +252,7 @@ ns.logins[#ns.logins + 1] = function()
             if g.weekId == lastWeek and (g.weekly or 0) < best then best, bestName = g.weekly, name end
         end
         if best >= 0 then return end
-        pcall(C_ChatInfo.SendAddonMessage, "DKPM", "WEEK|" .. lastWeek, "GUILD")
+        ns.Sync.Send("WEEK|" .. lastWeek, "GUILD")
         ns.Sync.weekAnnounced[lastWeek] = true
         SendChat(("%s Most in debt this week: %s (%s). Handle it."):format(ns.TAG, bestName, ns.BalanceText(best)), "GUILD")
     end)
