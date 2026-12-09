@@ -16,6 +16,7 @@ ns.version = (getMeta and getMeta(ADDON, "Version")) or "dev"
 if ns.version:find("@", 1, true) then ns.version = "dev" end
 
 ns.CHANGELOG = {
+    "1.1.2 - Gentler guild sync: login replies spread out, no broken long messages.",
     "1.1.1 - Fewer settings: Petty fines always stay private, the toast sound follows the toast.",
     "1.1.0 - New look built from the game's own art. !dkp and !shame work in party, raid and guild chat.",
     "1.0.0 - First public release. The ledger is open to the whole guild.",

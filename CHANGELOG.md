@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2
+
+- Guild sync is gentler. When you log in, guildmates answer a few seconds apart instead of all at once, and only once each.
+- The weekly announcement follows the same rules as the rest of the sync, so it no longer tries to send from inside an instance.
+- A sync message too long for the game is no longer sent broken; it is skipped with a note in chat.
+
 ## 1.1.1
 
 - Fewer settings. Removed "Also announce Petty fines" (Petty fines always stay private), "Show your balance on your own tooltip" and the separate toast sound switch (the sound now follows the toast).
