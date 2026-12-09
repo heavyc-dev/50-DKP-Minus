@@ -146,6 +146,8 @@ T.event("CHAT_MSG_ADDON", "DKPM", "HELLO|1.0", "GUILD", "Brakk-Realm")
 ns.Sync:SendBalance(true)
 T.advance(10)
 check(balsSince(addon) == 1, "no HELLO reply when a BAL already went out")
+addon = #T.addon
+check(ns.Sync.Send("REQ|" .. ("x"):rep(300), "GUILD") == false and #T.addon == addon, "a message over 255 bytes is not sent")
 
 print("ui")
 ns.Ledger:Toggle()

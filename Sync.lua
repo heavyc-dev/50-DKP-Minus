@@ -21,7 +21,19 @@ end
 S.Locked = Locked
 
 -- Trial and veteran accounts cannot send addon messages: fail silently.
+-- Addon messages are capped at 255 bytes. Cutting a pipe-delimited message
+-- would garble its last field, so an oversized one is dropped, with one note
+-- per message type.
+local MAX_LEN, tooLong = 255, {}
 local function Send(msg, channel, target)
+    if #msg > MAX_LEN then
+        local cmd = msg:match("^[^|]*")
+        if not tooLong[cmd] then
+            tooLong[cmd] = true
+            ns.Print(("Sync: %s message not sent (%d bytes, limit %d)."):format(cmd, #msg, MAX_LEN))
+        end
+        return false
+    end
     if Locked() then return false end
     if channel == "GUILD" and not IsInGuild() then return false end
     return pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, channel, target)
@@ -35,7 +47,7 @@ function S:SendBalance(force)
     if not force and now - lastBal < 300 then return end
     lastBal = now
     local char = ns.char
-    local latest = char.log[1] and char.log[1].name or ""
+    local latest = (char.log[1] and char.log[1].name or ""):sub(1, 60) -- receivers keep 60
     Send(("BAL|%d|%d|%s|%s"):format(char.balance, char.weekly, ns.Rank(char.balance), latest), "GUILD")
 end
 
